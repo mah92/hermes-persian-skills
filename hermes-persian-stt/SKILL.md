@@ -168,6 +168,31 @@ The speech model is downloaded via `download_models.py`; hush_cpp is bundled —
 | hush_cpp | — | Optional denoiser. Bundled in repo (`models/hush_cpp/`) |
 | ONNX Runtime | — | Required only if building hush_cpp |
 
+## Switching STT Language / Provider
+
+The STT language is a **per-user setting** in `~/.hermes/config.yaml` — any user
+can change it from their own Hermes settings (or ask their agent to):
+
+```yaml
+stt:
+  provider: shenava        # ← switch this key: shenava (fa) | paraformer (en) | fastconformer-ar (ar)
+  providers:
+    shenava:              # Persian — hermes-persian-stt skill
+      type: command
+      command: ... stt.py --quiet {input_path}
+    paraformer:           # English — sherpa-onnx-en-stt skill
+      type: command
+      command: ... transcribe_en.py {input_path}   # add --quiet-style flag if needed
+    fastconformer-ar:     # Arabic — sherpa-onnx-ar-stt skill
+      type: command
+      command: ... transcribe_ar.py --quiet {input_path}
+```
+
+All three skill scripts share the same contract (`{input_path}` argument, text
+on stdout) — switching language is just swapping `stt.provider` and restarting
+the gateway. Model downloads are independent per skill, so you only download
+the language you actually use.
+
 ## Files
 
 | File | Purpose |
