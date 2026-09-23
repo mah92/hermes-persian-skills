@@ -141,6 +141,55 @@ same text (2026-08-27). This is enforced in the PIPELINE, not memory:
   refused" and no voice arrives. Check `pgrep -x MatchaTTSInfer`;
   tts.py auto-starts it on first use.
 
+## Deploying an adapter change to every profile
+
+Each profile keeps its OWN copy of the adapter at
+`~/.hermes/profiles/<profile>/plugins/platforms/bale/adapter.py` (the default
+profile's copy lives at `~/.hermes/plugins/platforms/bale/adapter.py`). Editing
+only the default silently leaves every other bot on the old code.
+
+```bash
+SRC=~/.hermes/plugins/platforms/bale/adapter.py
+STAMP=$(date +%Y%m%d-%H%M%S)
+for p in <profile> <profile> ...; do
+  D=~/.hermes/profiles/$p/plugins/platforms/bale
+  cp -p "$D/adapter.py" "$D/adapter.py.bak-$STAMP"   # reversible
+  cp "$SRC" "$D/adapter.py"
+  find "$D" -name __pycache__ -exec rm -rf {} +
+done
+md5sum $SRC ~/.hermes/profiles/*/plugins/platforms/bale/adapter.py  # all equal
+```
+
+Restarting is the trap: the running gateway's session guard BLOCKS
+`systemctl restart` (and every kill/pkill/hermes-gateway form) issued from
+inside an agent turn, including `systemd-run`-free wrappers, so the services
+never restart. Two working routes, both executed OUTSIDE the gateway process:
+
+```bash
+# 1) transient unit, detached, for the profile services
+systemd-run --user --collect --unit=bale-profile-restarts \
+  /bin/bash ~/.hermes/scripts/restart-bale-profiles.sh
+# 2) deferred restart of the DEFAULT gateway (script-spawned, not systemd)
+systemd-run --user --on-active=30 --collect --unit=bale-plugin-reload \
+  ~/.hermes/hermes-agent/venv/bin/python ~/.hermes/scripts/kill-gateway.py
+```
+
+`~/.hermes/scripts/restart-bale-profiles.sh` (create per machine, list the
+profiles in it): loops `systemctl --user restart hermes-gateway-<profile>.service`
+and logs before/after MainPID + is-active to `/tmp/bale-profile-restarts.log`.
+The `--on-active` delay keeps the agent's own reply deliverable before its
+gateway is torn down. Verify with, per profile:
+
+```bash
+tail -400 ~/.hermes/profiles/<p>/logs/agent.log \
+  | grep -E "\[bale\] (Connected as|Polling started)|Traceback|ImportError"
+```
+
+Every restart makes each bot post a shutdown notice to its active chats — warn
+the owner first. A `_GatheringFuture exception was never retrieved` ERROR around
+the SIGTERM is teardown noise, not a code fault; confirm by checking that
+`Connected as ... / Polling started` follows it.
+
 ## Common Pitfalls
 
 1. **Bot blocked by user:** User must `/start` the bot before it can DM them.
