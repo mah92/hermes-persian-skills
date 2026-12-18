@@ -31,5 +31,9 @@ fixes to it. Audit the whole history, not just the working tree.
    `.git`, `git init -b main`, commit once, `gh repo create <o>/<r> --public --source ... --push`.
    Force-push alone leaves the old objects reachable in GitHub's cache/clones.
 4. Verify the remote: tree contains no wav/config, commit count is one, author is neutral.
-5. Scrub any public skill copy in the skills collection repo (placeholders, handle-only
-   author) and push normally; only rewrite its history with explicit force-push permission.
+5. The install skill belongs in `mah92/hermes-persian-skills` (same repo as
+   `hermes-bale-messenger` / `hermes-soroush-messenger`), NOT `my-hermes-skills`; the live
+   copy at `~/.hermes/skills/<skill>` symlinks there. If the skill was pushed to the wrong
+   repo, `git reset --hard <commit-before-skill>` there and `git push --force-with-lease
+   origin main` — only with the user's explicit permission. Scrub any public skill copy
+   (placeholders, handle-only author) and push normally.
